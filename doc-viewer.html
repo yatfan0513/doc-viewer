@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=10.0, user-scalable=yes">
+<title>文檔閱讀器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;font-family:"PMingLiU","新細明體","Times New Roman",serif;background:#e8e8e8}
+#app{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;width:100%;height:100%}
+#toolbar{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:6px 8px;background:#2c2c2c;-webkit-flex-shrink:0;flex-shrink:0;gap:6px;z-index:100}
+#url-input{-webkit-flex:1;flex:1;min-width:0;padding:7px 12px;border:none;border-radius:6px;font-size:14px;background:#404040;color:#fff;outline:none}
+#url-input:focus{background:#505050}
+.tb-btn{padding:7px 14px;border:none;border-radius:6px;cursor:pointer;font-size:13px;white-space:nowrap;font-weight:bold}
+#load-btn{background:#4CAF50;color:#fff}
+#file-btn{background:#2196F3;color:#fff}
+#file-input{display:none}
+#controls{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:5px 8px;background:#f5f5f5;border-bottom:1px solid #ddd;-webkit-flex-shrink:0;flex-shrink:0;-webkit-flex-wrap:wrap;flex-wrap:wrap;gap:6px}
+#controls.empty{display:none;padding:0;border:none}
+.ctrl-label{font-size:12px;color:#666;white-space:nowrap}
+.font-btn{padding:4px 10px;border:1px solid #ccc;border-radius:4px;background:#fff;cursor:pointer;font-size:12px;white-space:nowrap}
+.font-btn.active{background:#4CAF50;color:#fff;border-color:#4CAF50}
+.ctrl-input{width:52px;padding:4px 6px;border:1px solid #ccc;border-radius:4px;font-size:12px;text-align:center}
+.page-input{width:56px;padding:4px 6px;border:1px solid #ccc;border-radius:4px;font-size:12px;text-align:center}
+.page-btn{padding:4px 12px;border:none;border-radius:4px;background:#4CAF50;color:#fff;cursor:pointer;font-size:12px}
+.nav-btn{padding:4px 10px;border:1px solid #ccc;border-radius:4px;background:#fff;cursor:pointer;font-size:12px}
+.page-info{font-size:12px;color:#666}
+.hidden{display:none!important}
+#content-area{-webkit-flex:1;flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;background:#e8e8e8}
+#content-wrapper{min-height:100%}
+#txt-content{padding:24px;line-height:1.9;white-space:pre-wrap;word-wrap:break-word;color:#222;background:#fff;max-width:900px;margin:0 auto;min-height:100%}
+#docx-content{padding:24px;line-height:1.8;color:#222;background:#fff;max-width:900px;margin:0 auto;min-height:100%}
+#docx-content img{max-width:100%;height:auto}
+#docx-content table{border-collapse:collapse;margin:10px 0}
+#docx-content td,#docx-content th{border:1px solid #ccc;padding:4px 8px}
+#docx-content h1{font-size:1.6em;margin:16px 0 10px}
+#docx-content h2{font-size:1.3em;margin:14px 0 8px}
+#docx-content p{margin-bottom:8px}
+#xlsx-content{padding:10px;background:#fff;min-height:100%}
+#xlsx-sheet-select{padding:5px 10px;margin:0 0 8px;font-size:14px;border:1px solid #ccc;border-radius:4px}
+#xlsx-sheet-content table{border-collapse:collapse;font-size:13px;width:100%}
+#xlsx-sheet-content th{background:#f0f0f0;font-weight:bold}
+#xlsx-sheet-content th,#xlsx-sheet-content td{border:1px solid #ddd;padding:5px 8px;text-align:left;white-space:nowrap}
+#pdf-content{text-align:center;padding:12px}
+.pdf-page-canvas{margin-bottom:12px;max-width:100%;background:#fff}
+#ppt-content{text-align:center;padding:12px}
+.ppt-slide{width:96%;max-width:860px;background:#fff;border:1px solid #ddd;margin:0 auto 16px;padding:28px 36px;position:relative;overflow:hidden;min-height:200px}
+.ppt-inner{min-height:160px}
+.ppt-slide .slide-num{position:absolute;bottom:6px;right:10px;font-size:11px;color:#aaa}
+.ppt-slide h2{text-align:center;font-size:1.3em;color:#222;margin-bottom:10px}
+.ppt-slide h3{text-align:center;font-size:1.05em;color:#555;margin-bottom:8px;font-weight:normal}
+.ppt-slide p{margin-bottom:5px;line-height:1.55;font-size:.9em;color:#444}
+#status-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:999}
+#status-box{padding:20px 36px;background:#fff;border-radius:10px;font-size:15px;color:#333;text-align:center;max-width:80%}
+#lib-warn{padding:10px 16px;background:#fff3cd;color:#856404;font-size:13px;text-align:center;border-bottom:1px solid #ffc107;display:none}
+#lib-loading{padding:10px 16px;background:#d1ecf1;color:#0c5460;font-size:13px;text-align:center;border-bottom:1px solid #bee5eb}
+@media(max-width:600px){
+  #toolbar{padding:5px 6px}
+  #url-input{padding:6px 8px;font-size:13px}
+  .tb-btn{padding:6px 10px;font-size:12px}
+  .font-btn{padding:3px 7px;font-size:11px}
+  #txt-content,#docx-content{padding:14px}
+  .ppt-slide{padding:16px 18px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <input type="text" id="url-input" placeholder="輸入文檔網址 或 點右邊選擇本地文件">
+    <button class="tb-btn" id="load-btn" onclick="handleLoadUrl()">載入</button>
+    <button class="tb-btn" id="file-btn" onclick="document.getElementById('file-input').click()">選擇文件</button>
+    <input type="file" id="file-input" accept=".txt,.pdf,.docx,.xlsx,.xls,.csv,.pptx" onchange="handleFileSelect(this)">
+  </div>
+  <div id="lib-loading">正在載入組件...</div>
+  <div id="lib-warn"></div>
+  <div id="controls" class="empty"></div>
+  <div id="content-area">
+    <div id="content-wrapper">
+      <div id="txt-content" class="hidden"></div>
+      <div id="docx-content" class="hidden"></div>
+      <div id="xlsx-content" class="hidden"></div>
+      <div id="pdf-content" class="hidden"></div>
+      <div id="ppt-content" class="hidden"></div>
+    </div>
+  </div>
+</div>
+<div id="status-overlay"><div id="status-box">正在載入...</div></div>
+
+<script>
+/* === 全局錯誤兜底 === */
+window.onerror = function(msg, url, line) {
+  try { hideStatus(); } catch(e) {}
+  return true;
+};
+
+/* === 動態庫載入器（國內CDN備援） === */
+var LIB_DEFS = {
+  pdf: {
+    name: 'PDF',
+    globalName: 'pdfjsLib',
+    urls: [
+      'https://cdn.bootcdn.net/ajax/libs/pdf.js/2.11.338/pdf.min.js',
+      'https://cdn.staticfile.net/pdf.js/2.11.338/pdf.min.js',
+      'https://registry.npmmirror.com/pdfjs-dist/2.11.338/files/build/pdf.min.js'
+    ],
+    workerUrls: [
+      'https://cdn.bootcdn.net/ajax/libs/pdf.js/2.11.338/pdf.worker.min.js',
+      'https://cdn.staticfile.net/pdf.js/2.11.338/pdf.worker.min.js',
+      'https://registry.npmmirror.com/pdfjs-dist/2.11.338/files/build/pdf.worker.min.js'
+    ]
+  },
+  mammoth: {
+    name: 'Word',
+    globalName: 'mammoth',
+    urls: [
+      'https://registry.npmmirror.com/mammoth/1.4.0/files/dist/mammoth.browser.min.js',
+      'https://cdn.bootcdn.net/ajax/libs/mammoth/1.4.0/mammoth.browser.min.js',
+      'https://cdn.staticfile.net/mammoth/1.4.0/mammoth.browser.min.js'
+    ]
+  },
+  xlsx: {
+    name: 'Excel',
+    globalName: 'XLSX',
+    urls: [
+      'https://cdn.bootcdn.net/ajax/libs/xlsx/0.17.5/xlsx.full.min.js',
+      'https://cdn.staticfile.net/xlsx/0.17.5/xlsx.full.min.js',
+      'https://registry.npmmirror.com/xlsx/0.17.5/files/dist/xlsx.full.min.js'
+    ]
+  },
+  jszip: {
+    name: 'PPT',
+    globalName: 'JSZip',
+    urls: [
+      'https://cdn.bootcdn.net/ajax/libs/jszip/3.7.1/jszip.min.js',
+      'https://cdn.staticfile.net/jszip/3.7.1/jszip.min.js',
+      'https://registry.npmmirror.com/jszip/3.7.1/files/dist/jszip.min.js'
+    ]
+  }
+};
+
+var _loadedLibs = {};
+var _libLoadQueue = ['pdf','mammoth','xlsx','jszip'];
+var _libLoadIdx = 0;
+
+function tryLoadLib(key, urlIdx, callback) {
+  var def = LIB_DEFS[key];
+  if (!def) { callback(null); return; }
+  if (urlIdx >= def.urls.length) {
+    // all CDNs failed
+    callback(def.name);
+    return;
+  }
+  var url = def.urls[urlIdx];
+  var s = document.createElement('script');
+  s.src = url;
+  var done = false;
+  var timer = setTimeout(function() {
+    if (done) return;
+    done = true;
+    // timeout, try next
+    tryLoadLib(key, urlIdx + 1, callback);
+  }, 20000);
+  s.onload = function() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    // check if global is available
+    if (typeof window[def.globalName] !== 'undefined') {
+      _loadedLibs[key] = true;
+      // set worker for pdfjs
+      if (key === 'pdf' && def.workerUrls) {
+        try {
+          // find which worker URL matches the loaded CDN
+          var workerUrl = def.workerUrls[urlIdx] || def.workerUrls[0];
+          window[def.globalName].GlobalWorkerOptions.workerSrc = workerUrl;
+        } catch(e) {}
+      }
+      callback(null);
+    } else {
+      // global not available, try next CDN
+      tryLoadLib(key, urlIdx + 1, callback);
+    }
+  };
+  s.onerror = function() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    tryLoadLib(key, urlIdx + 1, callback);
+  };
+  document.head.appendChild(s);
+}
+
+function loadAllLibs(idx) {
+  if (idx >= _libLoadQueue.length) {
+    // all done
+    onAllLibsLoaded();
+    return;
+  }
+  var key = _libLoadQueue[idx];
+  var def = LIB_DEFS[key];
+  // check if already loaded (cached or pre-existing)
+  if (typeof window[def.globalName] !== 'undefined') {
+    _loadedLibs[key] = true;
+    loadAllLibs(idx + 1);
+    return;
+  }
+  var loadMsg = document.getElementById('lib-loading');
+  loadMsg.innerHTML = '正在載入 ' + def.name + ' 組件...';
+
+  tryLoadLib(key, 0, function(failName) {
+    if (failName) {
+      // library failed to load from all CDNs
+    }
+    loadAllLibs(idx + 1);
+  });
+}
+
+function onAllLibsLoaded() {
+  var loadMsg = document.getElementById('lib-loading');
+  loadMsg.style.display = 'none';
+
+  var missing = [];
+  var keys = ['pdf','mammoth','xlsx','jszip'];
+  for (var i = 0; i < keys.length; i++) {
+    if (!_loadedLibs[keys[i]]) {
+      missing.push(LIB_DEFS[keys[i]].name);
+    }
+  }
+  if (missing.length > 0) {
+    var w = document.getElementById('lib-warn');
+    w.style.display = 'block';
+    w.innerHTML = '以下組件載入失敗：' + missing.join('、') + '。對應格式無法使用。';
+  }
+}
+
+// Start loading libs
+loadAllLibs(0);
+
+/* === 超時計時器 === */
+var _loadTimer = null;
+
+/* === 全局狀態 === */
+var G = { type: null, pdfPages: 0, pptCount: 0, font: 'PMingLiU,"新細明體",serif', fontSize: 16 };
+var _xlsxWb = null;
+
+function $(id) { return document.getElementById(id); }
+
+function showStatus(t) {
+  $('status-box').innerHTML = t || '正在載入...';
+  $('status-overlay').style.display = 'flex';
+  clearTimeout(_loadTimer);
+  _loadTimer = setTimeout(function() {
+    hideStatus();
+    alert('載入超時（30秒），請檢查網絡或改用「選擇文件」。');
+  }, 30000);
+}
+function hideStatus() {
+  clearTimeout(_loadTimer);
+  $('status-overlay').style.display = 'none';
+}
+function hideAll() {
+  var ids = ['txt-content','docx-content','xlsx-content','pdf-content','ppt-content'];
+  for (var i = 0; i < ids.length; i++) {
+    var el = $(ids[i]);
+    el.className = 'hidden';
+    el.innerHTML = '';
+  }
+  var ctrl = $('controls');
+  ctrl.innerHTML = '';
+  ctrl.className = 'empty';
+}
+function getFileType(fn) {
+  var ext = fn.split('.').pop().toLowerCase().split('?')[0];
+  var m = {txt:'txt',text:'txt',pdf:'pdf',docx:'docx',doc:'docx',xlsx:'xlsx',xls:'xlsx',csv:'xlsx',pptx:'pptx',ppt:'pptx'};
+  return m[ext] || null;
+}
+
+/* ===== URL載入 ===== */
+function handleLoadUrl() {
+  var url = $('url-input').value.replace(/^\s+|\s+$/g, '');
+  if (!url) return;
+  var type = getFileType(url);
+  if (!type) { alert('無法識別文件格式'); return; }
+
+  // Check if required lib is loaded
+  var libKey = null;
+  if (type === 'pdf') libKey = 'pdf';
+  else if (type === 'docx') libKey = 'mammoth';
+  else if (type === 'xlsx') libKey = 'xlsx';
+  else if (type === 'pptx') libKey = 'jszip';
+  if (libKey && !_loadedLibs[libKey]) {
+    alert(LIB_DEFS[libKey].name + ' 組件尚未載入成功，無法使用此格式。\n請檢查網絡後刷新頁面重試。');
+    return;
+  }
+
+  showStatus('正在從網路下載...');
+
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', url, true);
+  xhr.responseType = (type === 'txt') ? 'text' : 'arraybuffer';
+  xhr.timeout = 25000;
+  xhr.onload = function() {
+    if (xhr.status >= 200 && xhr.status < 300) {
+      try {
+        var data = xhr.response;
+        var fn = url.split('/').pop().split('?')[0] || 'document';
+        hideAll();
+        G.type = type;
+        if (type === 'txt') { renderTxt(data); hideStatus(); }
+        else { processBinary(data, fn); }
+      } catch(e) { hideStatus(); alert('處理失敗：' + e.message); }
+    } else {
+      hideStatus();
+      alert('下載失敗：HTTP ' + xhr.status + '\n建議下載到本地後用「選擇文件」打開。');
+    }
+  };
+  xhr.onerror = function() { hideStatus(); alert('網絡錯誤或跨域限制，建議下載後用「選擇文件」打開。'); };
+  xhr.ontimeout = function() { hideStatus(); alert('下載超時，請改用「選擇文件」方式。'); };
+  try { xhr.send(); } catch(e) { hideStatus(); alert('請求失敗：' + e.message); }
+}
+
+/* ===== 本地文件 ===== */
+function handleFileSelect(input) {
+  var file = input.files[0];
+  if (!file) return;
+  $('url-input').value = file.name;
+  var type = getFileType(file.name);
+  if (!type) { alert('不支持的文件格式'); input.value = ''; return; }
+
+  // Check if required lib is loaded
+  var libKey = null;
+  if (type === 'pdf') libKey = 'pdf';
+  else if (type === 'docx') libKey = 'mammoth';
+  else if (type === 'xlsx') libKey = 'xlsx';
+  else if (type === 'pptx') libKey = 'jszip';
+  if (libKey && !_loadedLibs[libKey]) {
+    alert(LIB_DEFS[libKey].name + ' 組件尚未載入成功，無法使用此格式。\n請檢查網絡後刷新頁面重試。');
+    input.value = '';
+    return;
+  }
+
+  hideAll();
+  G.type = type;
+  showStatus('正在載入...');
+  try {
+    if (type === 'txt') {
+      var reader = new FileReader();
+      reader.onload = function() { try { renderTxt(reader.result); hideStatus(); } catch(e) { hideStatus(); alert(e.message); } };
+      reader.onerror = function() { hideStatus(); alert('讀取失敗'); };
+      reader.readAsText(file);
+    } else {
+      var reader2 = new FileReader();
+      reader2.onload = function() { try { processBinary(reader2.result, file.name); } catch(e) { hideStatus(); alert(e.message); } };
+      reader2.onerror = function() { hideStatus(); alert('讀取失敗'); };
+      reader2.readAsArrayBuffer(file);
+    }
+  } catch(e) { hideStatus(); alert(e.message); }
+  input.value = '';
+}
+
+function processBinary(ab, filename) {
+  var type = getFileType(filename);
+  if (type === 'pdf') renderPdf(ab);
+  else if (type === 'docx') renderDocx(ab);
+  else if (type === 'xlsx') renderXlsx(ab);
+  else if (type === 'pptx') renderPptx(ab);
+  else { hideStatus(); alert('不支持的格式'); }
+}
+
+/* ===== TXT ===== */
+function renderTxt(text) {
+  var el = $('txt-content');
+  el.innerText = text;
+  el.className = '';
+  buildTxtControls();
+  applyTxtStyle();
+}
+
+var FONT_LIST = [
+  ['新細明體','PMingLiU,"新細明體",serif'],
+  ['微軟正黑體','"Microsoft JhengHei","微軟正黑體",sans-serif'],
+  ['宋體','SimSun,"宋體",serif'],
+  ['楷體','KaiTi,"楷體",serif'],
+  ['Times New Roman','"Times New Roman",serif'],
+  ['Arial','Arial,sans-serif'],
+  ['Georgia','Georgia,serif'],
+  ['Courier New','"Courier New",monospace'],
+  ['Verdana','Verdana,sans-serif'],
+  ['Noto Sans TC','"Noto Sans TC","Microsoft JhengHei",sans-serif'],
+  ['Noto Serif TC','"Noto Serif TC",serif']
+];
+
+function buildTxtControls() {
+  var ctrl = $('controls');
+  ctrl.innerHTML = '';
+  ctrl.className = '';
+
+  var lbl = document.createElement('span');
+  lbl.className = 'ctrl-label';
+  lbl.innerHTML = '字體：';
+  ctrl.appendChild(lbl);
+
+  for (var i = 0; i < FONT_LIST.length; i++) {
+    var btn = document.createElement('button');
+    btn.className = (i === 0) ? 'font-btn active' : 'font-btn';
+    btn.innerHTML = FONT_LIST[i][0];
+    btn.style.fontFamily = FONT_LIST[i][1];
+    btn._fontVal = FONT_LIST[i][1];
+    btn.onclick = (function(b) {
+      return function() {
+        var all = ctrl.getElementsByTagName('button');
+        for (var j = 0; j < all.length; j++) all[j].className = 'font-btn';
+        b.className = 'font-btn active';
+        G.font = b._fontVal;
+        applyTxtStyle();
+      };
+    })(btn);
+    ctrl.appendChild(btn);
+  }
+
+  var lbl2 = document.createElement('span');
+  lbl2.className = 'ctrl-label';
+  lbl2.innerHTML = ' 字號：';
+  ctrl.appendChild(lbl2);
+
+  var inp = document.createElement('input');
+  inp.type = 'number';
+  inp.id = 'font-size-input';
+  inp.className = 'ctrl-input';
+  inp.value = G.fontSize;
+  inp.min = 8;
+  inp.max = 72;
+  inp.onchange = function() { changeFontSize(); };
+  inp.oninput = function() { changeFontSize(); };
+  ctrl.appendChild(inp);
+
+  var px = document.createElement('span');
+  px.className = 'ctrl-label';
+  px.innerHTML = ' px';
+  ctrl.appendChild(px);
+}
+
+function changeFontSize() {
+  var v = parseInt($('font-size-input').value);
+  if (v && v >= 8 && v <= 72) { G.fontSize = v; applyTxtStyle(); }
+}
+
+function applyTxtStyle() {
+  var el = $('txt-content');
+  el.style.fontFamily = G.font;
+  el.style.fontSize = G.fontSize + 'px';
+}
+
+/* ===== PDF ===== */
+function renderPdf(ab) {
+  if (typeof pdfjsLib === 'undefined') { hideStatus(); alert('PDF組件未載入'); return; }
+  var task = pdfjsLib.getDocument({data: ab});
+  task.promise.then(function(pdf) {
+    G.pdfPages = pdf.numPages;
+    var el = $('pdf-content');
+    el.className = '';
+
+    // 控制欄
+    var ctrl = $('controls');
+    ctrl.innerHTML = '';
+    ctrl.className = '';
+    var wrap = document.createElement('span');
+    wrap.innerHTML = '<span class="ctrl-label">頁碼：</span>';
+    ctrl.appendChild(wrap);
+
+    var pinp = document.createElement('input');
+    pinp.type = 'number';
+    pinp.id = 'page-input';
+    pinp.className = 'page-input';
+    pinp.min = 1;
+    pinp.max = pdf.numPages;
+    pinp.value = 1;
+    pinp.onkeydown = function(e) { if (e.keyCode === 13) goToPdfPage(); };
+    ctrl.appendChild(pinp);
+
+    var goBtn = document.createElement('button');
+    goBtn.className = 'page-btn';
+    goBtn.innerHTML = '跳轉';
+    goBtn.onclick = function() { goToPdfPage(); };
+    ctrl.appendChild(goBtn);
+
+    var prevBtn = document.createElement('button');
+    prevBtn.className = 'nav-btn';
+    prevBtn.innerHTML = '\u25C0 上一頁';
+    prevBtn.onclick = function() { prevPdfPage(); };
+    ctrl.appendChild(prevBtn);
+
+    var nextBtn = document.createElement('button');
+    nextBtn.className = 'nav-btn';
+    nextBtn.innerHTML = '下一頁 \u25B6';
+    nextBtn.onclick = function() { nextPdfPage(); };
+    ctrl.appendChild(nextBtn);
+
+    var info = document.createElement('span');
+    info.className = 'page-info';
+    info.innerHTML = '共 ' + pdf.numPages + ' 頁';
+    ctrl.appendChild(info);
+
+    // 計算寬度
+    var containerW = $('content-area').clientWidth - 24;
+    if (!containerW || containerW < 100) containerW = window.innerWidth - 24;
+    if (!containerW || containerW < 100) containerW = 800;
+
+    renderPdfPages(pdf, 1, containerW, el);
+  }, function(err) {
+    hideStatus();
+    alert('PDF 載入失敗：' + (err.message || err));
+  });
+}
+
+function renderPdfPages(pdf, pageNum, containerW, container) {
+  if (pageNum > pdf.numPages) { hideStatus(); return; }
+  pdf.getPage(pageNum).then(function(page) {
+    var vp1 = page.getViewport({scale: 1});
+    var sc = containerW / vp1.width;
+    if (sc > 2.5) sc = 2.5;
+    if (sc < 0.1) sc = 1;
+    var viewport = page.getViewport({scale: sc});
+
+    var canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    canvas.id = 'pdf-page-' + pageNum;
+    canvas.className = 'pdf-page-canvas';
+    var ctx = canvas.getContext('2d');
+    page.render({canvasContext: ctx, viewport: viewport}).promise.then(function() {
+      container.appendChild(canvas);
+      renderPdfPages(pdf, pageNum + 1, containerW, container);
+    }, function() {
+      container.appendChild(canvas);
+      renderPdfPages(pdf, pageNum + 1, containerW, container);
+    });
+  }, function() {
+    renderPdfPages(pdf, pageNum + 1, containerW, container);
+  });
+}
+
+function goToPdfPage() {
+  var n = parseInt($('page-input').value);
+  if (!n || n < 1 || n > G.pdfPages) return;
+  var el = $('pdf-page-' + n);
+  if (el) el.scrollIntoView(true);
+}
+function prevPdfPage() { var c = parseInt($('page-input').value); if (c > 1) { $('page-input').value = c - 1; goToPdfPage(); } }
+function nextPdfPage() { var c = parseInt($('page-input').value); if (c < G.pdfPages) { $('page-input').value = c + 1; goToPdfPage(); } }
+
+/* ===== DOCX ===== */
+function renderDocx(ab) {
+  if (typeof mammoth === 'undefined') { hideStatus(); alert('Word組件未載入'); return; }
+  mammoth.convertToHtml({arrayBuffer: ab}).then(function(result) {
+    var el = $('docx-content');
+    el.innerHTML = result.value;
+    el.className = '';
+    var ctrl = $('controls');
+    ctrl.innerHTML = '<span class="ctrl-label" style="color:#888">Word 為連續滾動模式，直接滑動瀏覽</span>';
+    ctrl.className = '';
+    hideStatus();
+  }, function(err) { hideStatus(); alert('Word 解析失敗：' + (err.message || err)); });
+}
+
+/* ===== XLSX ===== */
+function renderXlsx(ab) {
+  if (typeof XLSX === 'undefined') { hideStatus(); alert('Excel組件未載入'); return; }
+  var wb = XLSX.read(ab, {type: 'array'});
+  _xlsxWb = wb;
+  var el = $('xlsx-content');
+  el.className = '';
+  var html = '';
+  if (wb.SheetNames.length > 1) {
+    html += '<select id="xlsx-sheet-select" onchange="switchXlsxSheet(this)">';
+    for (var i = 0; i < wb.SheetNames.length; i++) html += '<option value="' + wb.SheetNames[i] + '">' + wb.SheetNames[i] + '</option>';
+    html += '</select>';
+  }
+  html += '<div id="xlsx-sheet-content"></div>';
+  el.innerHTML = html;
+  renderXlsxSheet(wb.SheetNames[0]);
+  hideStatus();
+}
+function switchXlsxSheet(sel) { renderXlsxSheet(sel.value); }
+function renderXlsxSheet(name) { $('xlsx-sheet-content').innerHTML = XLSX.utils.sheet_to_html(_xlsxWb.Sheets[name]); }
+
+/* ===== PPTX ===== */
+function renderPptx(ab) {
+  if (typeof JSZip === 'undefined') { hideStatus(); alert('PPT組件未載入'); return; }
+  JSZip.loadAsync(ab).then(function(zip) {
+    var slideFiles = [];
+    zip.forEach(function(path, entry) {
+      var m = path.match(/ppt\/slides\/slide(\d+)\.xml$/);
+      if (m) slideFiles.push({num: parseInt(m[1]), path: path});
+    });
+    slideFiles.sort(function(a, b) { return a.num - b.num; });
+    G.pptCount = slideFiles.length;
+    var el = $('ppt-content');
+    el.className = '';
+
+    var ctrl = $('controls');
+    ctrl.innerHTML = '';
+    ctrl.className = '';
+    var wrap = document.createElement('span');
+    wrap.innerHTML = '<span class="ctrl-label">頁碼：</span>';
+    ctrl.appendChild(wrap);
+    var pinp = document.createElement('input');
+    pinp.type = 'number'; pinp.id = 'page-input'; pinp.className = 'page-input';
+    pinp.min = 1; pinp.max = slideFiles.length; pinp.value = 1;
+    pinp.onkeydown = function(e) { if (e.keyCode === 13) goToSlide(); };
+    ctrl.appendChild(pinp);
+    var goBtn = document.createElement('button');
+    goBtn.className = 'page-btn'; goBtn.innerHTML = '跳轉';
+    goBtn.onclick = function() { goToSlide(); };
+    ctrl.appendChild(goBtn);
+    var prevB = document.createElement('button');
+    prevB.className = 'nav-btn'; prevB.innerHTML = '\u25C0 上一頁';
+    prevB.onclick = function() { prevSlide(); };
+    ctrl.appendChild(prevB);
+    var nextB = document.createElement('button');
+    nextB.className = 'nav-btn'; nextB.innerHTML = '下一頁 \u25B6';
+    nextB.onclick = function() { nextSlide(); };
+    ctrl.appendChild(nextB);
+    var info = document.createElement('span');
+    info.className = 'page-info'; info.innerHTML = '共 ' + slideFiles.length + ' 頁';
+    ctrl.appendChild(info);
+
+    renderSlides(zip, slideFiles, 0, el);
+  }, function(err) { hideStatus(); alert('PPT 載入失敗：' + (err.message || err)); });
+}
+
+function renderSlides(zip, slides, idx, container) {
+  if (idx >= slides.length) { hideStatus(); return; }
+  var sf = slides[idx];
+  zip.file(sf.path).async('string').then(function(xml) {
+    container.appendChild(createSlide(xml, sf.num));
+    renderSlides(zip, slides, idx + 1, container);
+  }, function() { renderSlides(zip, slides, idx + 1, container); });
+}
+
+function createSlide(xml, num) {
+  var div = document.createElement('div');
+  div.className = 'ppt-slide';
+  div.id = 'ppt-slide-' + num;
+  var inner = document.createElement('div');
+  inner.className = 'ppt-inner';
+  try {
+    var doc = new DOMParser().parseFromString(xml, 'text/xml');
+    var all = doc.getElementsByTagName('*');
+    var shapes = [];
+    for (var i = 0; i < all.length; i++) { if (all[i].localName === 'sp') shapes.push(all[i]); }
+    var hasContent = false;
+    for (var i = 0; i < shapes.length; i++) {
+      var sp = shapes[i];
+      var txBody = null;
+      var ch = sp.childNodes;
+      for (var c = 0; c < ch.length; c++) { if (ch[c].localName === 'txBody') { txBody = ch[c]; break; } }
+      if (!txBody) continue;
+      var isTitle = false, isSub = false;
+      var desc = sp.getElementsByTagName('*');
+      for (var d = 0; d < desc.length; d++) {
+        if (desc[d].localName === 'ph') {
+          var tp = desc[d].getAttribute('type');
+          if (tp === 'title' || tp === 'ctrTitle') isTitle = true;
+          if (tp === 'subTitle') isSub = true;
+        }
+      }
+      var paras = [];
+      for (var d = 0; d < desc.length; d++) {
+        if (desc[d].localName === 'p') {
+          var pp = desc[d].parentNode;
+          while (pp) { if (pp.localName === 'txBody') { paras.push(desc[d]); break; } pp = pp.parentNode; }
+        }
+      }
+      for (var j = 0; j < paras.length; j++) {
+        var para = paras[j];
+        var text = '';
+        var ttags = para.getElementsByTagName('*');
+        for (var k = 0; k < ttags.length; k++) {
+          if (ttags[k].localName === 't') text += (ttags[k].textContent || ttags[k].text || '');
+        }
+        text = text.replace(/^\s+|\s+$/g, '');
+        if (!text) continue;
+        hasContent = true;
+        var lvl = 0, isBul = false;
+        for (var k = 0; k < ttags.length; k++) {
+          if (ttags[k].localName === 'pPr') {
+            var l = ttags[k].getAttribute('lvl'); if (l) lvl = parseInt(l);
+            for (var m = 0; m < ttags[k].childNodes.length; m++) {
+              var cn = ttags[k].childNodes[m];
+              if (cn.localName === 'buChar' || cn.localName === 'buAutoNum') isBul = true;
+            }
+          }
+        }
+        if (lvl > 0) isBul = true;
+        var el;
+        if (isTitle) { el = document.createElement('h2'); el.innerHTML = text; }
+        else if (isSub) { el = document.createElement('h3'); el.innerHTML = text; }
+        else if (isBul) { el = document.createElement('p'); el.innerHTML = (lvl > 0 ? '\u25E6 ' : '\u2022 ') + text; el.style.paddingLeft = (lvl * 18) + 'px'; }
+        else { el = document.createElement('p'); el.innerHTML = text; }
+        inner.appendChild(el);
+      }
+    }
+    if (!hasContent) { var ep = document.createElement('p'); ep.innerHTML = '（此頁無文字內容）'; ep.style.textAlign = 'center'; ep.style.color = '#ccc'; inner.appendChild(ep); }
+  } catch(e) { var ep2 = document.createElement('p'); ep2.innerHTML = '（此頁解析異常）'; ep2.style.textAlign = 'center'; ep2.style.color = '#c00'; inner.appendChild(ep2); }
+  div.appendChild(inner);
+  var sn = document.createElement('div');
+  sn.className = 'slide-num';
+  sn.innerHTML = num;
+  div.appendChild(sn);
+  return div;
+}
+
+function goToSlide() { var n = parseInt($('page-input').value); if (!n||n<1||n>G.pptCount) return; var el = $('ppt-slide-' + n); if (el) el.scrollIntoView(true); }
+function prevSlide() { var c = parseInt($('page-input').value); if (c > 1) { $('page-input').value = c - 1; goToSlide(); } }
+function nextSlide() { var c = parseInt($('page-input').value); if (c < G.pptCount) { $('page-input').value = c + 1; goToSlide(); } }
+</script>
+</body>
+</html>
